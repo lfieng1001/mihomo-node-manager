@@ -3,12 +3,13 @@ core/
 tools/
 subs/
 logs/
+build/
 installer/stage/
 installer/payload.zip
 
-# 抓取/生成出来的配置与数据（含节点凭据，绝不能提交）
+# 抓取/生成的配置与数据（含节点凭据，绝不能提交）
 config.yaml
-config.yaml.bak
+config.yaml*
 nodes.json
 alive.json
 alive_full.json
@@ -23,13 +24,14 @@ geoip.dat
 geoip.metadb
 geosite.dat
 
+# 与 ProxyManager.exe 同源的中间产物
+ProxyManagerGui.exe
+
 # 系统
 Thumbs.db
 desktop.ini
 .vs/
+
 # python 缓存
 __pycache__/
 *.pyc
-
-# 与 ProxyManager.exe 同源的中间产物
-ProxyManagerGui.exe

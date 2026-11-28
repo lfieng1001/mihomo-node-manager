@@ -5,6 +5,8 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.IO;
 using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -304,7 +306,7 @@ namespace PMG
         Panel marquee;
         Timer marchTimer, statusTimer, fadeTimer;
         int marchPhase;
-        Chip chipKernel, chipSys, chipNode;
+        Chip chipKernel, chipSys, chipLan, chipNode;
         GlassButton bAmer, bEuro, bBoth, bEnable, bOff, bTest, bStatus, bStop;
         GlassButton[] all;
         Process cur;
@@ -433,14 +435,20 @@ namespace PMG
 
             chipKernel = new Chip();
             chipKernel.Caption = "内核";
-            chipKernel.SetBounds(700, 16, 196, 30);
+            chipKernel.SetBounds(690, 6, 206, 28);
 
             chipSys = new Chip();
             chipSys.Caption = "系统代理";
-            chipSys.SetBounds(700, 54, 196, 30);
+            chipSys.SetBounds(690, 39, 206, 28);
+
+            chipLan = new Chip();
+            chipLan.Caption = "局域网";
+            chipLan.Set(Theme.Muted, "检测中…");
+            chipLan.SetBounds(690, 72, 206, 28);
 
             head.Controls.Add(chipKernel);
             head.Controls.Add(chipSys);
+            head.Controls.Add(chipLan);
             Controls.Add(head);
         }
 
@@ -625,12 +633,71 @@ namespace PMG
             foot.ForeColor = color;
         }
 
-        void ApplyStatus(bool kernelUp, string node, bool sysOn, string server)
+        void ApplyStatus(bool kernelUp, string node, bool sysOn, string server, string lanIp)
         {
             chipKernel.Set(kernelUp ? Theme.Green : Theme.Red, kernelUp ? "运行中" : "未运行");
             chipSys.Set(sysOn ? Theme.Green : Theme.Muted, sysOn ? (string.IsNullOrEmpty(server) ? "已开启" : "已开启 " + server) : "已关闭");
             chipNode.Set(kernelUp ? Theme.Cyan : Theme.Muted, string.IsNullOrEmpty(node) ? "—" : node);
+            ApplyLan(lanIp);
             if (!running) SetFoot(kernelUp ? "就绪 · 内核运行中" : "就绪 · 内核未运行", kernelUp ? Theme.Muted : Theme.Muted);
+        }
+
+        string lastLanIp;
+
+        void ApplyLan(string ip)
+        {
+            bool has = !string.IsNullOrEmpty(ip);
+            chipLan.Set(has ? Theme.Cyan : Theme.Red, has ? ip : "无网络");
+            chipLan.Tag = has ? ip : "";
+            if (has && lastLanIp != null && ip != lastLanIp)
+                AppendLog("[提示] 局域网 IP 已变化：" + lastLanIp + " → " + ip
+                    + "（手机端 WiFi 代理需改成 " + ip + ":7890）", Theme.Amber);
+            lastLanIp = has ? ip : null;
+        }
+
+        /// <summary>取本机最可能的局域网 IPv4：优先物理网卡、有默认网关、无线、非虚拟网卡。</summary>
+        static string GetLanIp()
+        {
+            string best = null;
+            int bestScore = -1;
+            try
+            {
+                NetworkInterface[] nics = NetworkInterface.GetAllNetworkInterfaces();
+                foreach (NetworkInterface ni in nics)
+                {
+                    if (ni.OperationalStatus != OperationalStatus.Up) continue;
+                    if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+
+                    string nm = (ni.Name + " " + ni.Description).ToLowerInvariant();
+                    bool virt = nm.Contains("virtualbox") || nm.Contains("vmware") || nm.Contains("vethernet")
+                        || nm.Contains("hyper-v") || nm.Contains("loopback") || nm.Contains("tap-")
+                        || nm.Contains("tailscale") || nm.Contains("zerotier") || nm.Contains("wsl");
+
+                    bool hasGw = false;
+                    try
+                    {
+                        foreach (GatewayIPAddressInformation gw in ni.GetIPProperties().GatewayAddresses)
+                        {
+                            if (gw.Address != null && !gw.Address.ToString().StartsWith("0.0.0.0")) { hasGw = true; break; }
+                        }
+                    }
+                    catch { }
+
+                    int baseScore = (virt ? 0 : 10) + (hasGw ? 20 : 0)
+                        + (ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 ? 5 : 0);
+
+                    foreach (UnicastIPAddressInformation ua in ni.GetIPProperties().UnicastAddresses)
+                    {
+                        if (ua.Address.AddressFamily != AddressFamily.InterNetwork) continue;
+                        string ip = ua.Address.ToString();
+                        if (ip.StartsWith("169.254.") || ip.StartsWith("127.")) continue;
+                        if (baseScore > bestScore) { bestScore = baseScore; best = ip; }
+                        break;
+                    }
+                }
+            }
+            catch { }
+            return best;
         }
 
         string GetApi(string url)
@@ -680,16 +747,21 @@ namespace PMG
                     }
                     catch { }
 
+                    string lanIp = GetLanIp();
+
                     try
                     {
                         BeginInvoke(new Action(delegate
                         {
-                            ApplyStatus(ver != null, node, sysOn, srv);
+                            ApplyStatus(ver != null, node, sysOn, srv, lanIp);
                             if (withLog)
                             {
                                 AppendLog("内核端口 9090：" + (ver != null ? "可访问 " + ver.Trim() : "不可访问"), ver != null ? Theme.Green : Theme.Muted);
                                 AppendLog("系统代理：" + (sysOn ? "已开启 " + srv : "已关闭"), sysOn ? Theme.Green : Theme.Muted);
                                 AppendLog("当前节点：" + (string.IsNullOrEmpty(node) ? "—" : node), Theme.Cyan);
+                                AppendLog("局域网 IP：" + (string.IsNullOrEmpty(lanIp) ? "无网络" : lanIp)
+                                    + (string.IsNullOrEmpty(lanIp) ? "" : "（手机 WiFi 代理填 " + lanIp + ":7890）"),
+                                    string.IsNullOrEmpty(lanIp) ? Theme.Muted : Theme.Cyan);
                             }
                         }));
                     }
@@ -774,6 +846,10 @@ namespace PMG
                 }
             }
             catch { }
+            string lanIp = GetLanIp();
+            AppendLog("局域网 IP : " + (string.IsNullOrEmpty(lanIp) ? "无网络" : lanIp), string.IsNullOrEmpty(lanIp) ? Theme.Muted : Theme.Cyan);
+            if (!string.IsNullOrEmpty(lanIp))
+                AppendLog("手机代理 : WiFi → 配置代理 → 手动 → 服务器 " + lanIp + "，端口 7890", Theme.Muted);
             RefreshStatus(false);
         }
 
