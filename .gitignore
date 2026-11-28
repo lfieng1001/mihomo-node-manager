@@ -1,0 +1,35 @@
+# ---- 运行时产物，不入库 ----
+core/
+tools/
+subs/
+logs/
+installer/stage/
+installer/payload.zip
+
+# 抓取/生成出来的配置与数据（含节点凭据，绝不能提交）
+config.yaml
+config.yaml.bak
+nodes.json
+alive.json
+alive_full.json
+chatgpt_ok.json
+cache.db
+*.bak
+*.log
+
+# geo 数据（安装程序会自己下载）
+Country.mmdb
+geoip.dat
+geoip.metadb
+geosite.dat
+
+# 系统
+Thumbs.db
+desktop.ini
+.vs/
+# python 缓存
+__pycache__/
+*.pyc
+
+# 与 ProxyManager.exe 同源的中间产物
+ProxyManagerGui.exe
