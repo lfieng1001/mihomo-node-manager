@@ -1,7 +1,7 @@
 # 代理节点管理器 · mihomo-node-manager
 
 > Windows 上的按钮式代理节点管理器。点一下，它自己去找节点、测速、验证、开启系统代理。
-> **整机上网**：国内站点直连，其余全部走代理——不只是某个 AI 网站。
+> **整机上网**：国内站点直连，其余全部走代理。
 
 ![主界面](docs/result.png)
 
@@ -83,7 +83,6 @@ powershell -ExecutionPolicy Bypass -File .\rescan.ps1 -Region americas
 
 ![安装程序](docs/setup.png)
 
-它会在**干净的机器**上自动完成：
 
 - 下载 **mihomo 内核** v1.19.34（四个 GitHub 镜像顺次回退）
 - 下载 **geo 规则数据**（`geoip.metadb` / `Country.mmdb` / `geosite.dat` / `geoip.dat`）
