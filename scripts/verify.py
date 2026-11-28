@@ -50,9 +50,11 @@ def main():
             for line in body.splitlines():
                 if line.startswith('loc='):
                     loc = line.split('=',1)[1].strip()
-            if not loc and status == 200 and os.environ.get('VERIFY_URL'):
+            custom = bool(os.environ.get('VERIFY_URL'))
+            ok_status = (200 <= status < 400) if custom else (status == 200)
+            if not loc and custom and ok_status:
                 loc = 'OK'
-            if status == 200 and loc and loc.upper() != 'CN':
+            if ok_status and loc and loc.upper() != 'CN':
                 ok.append({'name': name, 'delay': a.get('delay'), 'loc': loc})
                 print(f'[ok] {i}/{len(cand)} {loc} {a.get("delay")}ms {name}', flush=True)
             else:
