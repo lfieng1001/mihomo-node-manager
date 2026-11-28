@@ -73,6 +73,38 @@ powershell -ExecutionPolicy Bypass -File .\rescan.ps1 -Region americas
 
 按钮都有悬停渐变、按下压暗和点击水波纹；日志按级别着色，底部跑马灯表示任务仍在跑，配「已 N 秒」计时，能区分「卡死了」和「在下载」。
 
+右上角三个状态胶囊常驻显示：**内核**（是否运行）、**系统代理**（是否开启 + 地址）、**局域网**（本机 IP，每 3 秒刷新）。
+换 WiFi、路由器重新分配地址、开机后 IP 变了，胶囊会自己更新成新地址，并可以在日志里留一条变更提示：
+
+```
+[提示] 局域网 IP 已变化：192.168.124.12 → 192.168.0.37（手机端 WiFi 代理需改成 192.168.0.37:7890）
+```
+
+![局域网 IP 显示](docs/lan-ip.png)
+
+## 手机 / 局域网共享
+
+不装任何 App、不需要美区账号，让 iPhone / iPad / 另一台电脑借用这台机器的出口上网：
+
+1. 电脑上确认右上角「局域网」胶囊是青色（有 IP）。没有就说明没联网或只连了虚拟网卡。
+2. 手机连**同一个 WiFi**，`设置 → 无线局域网 → 点该 WiFi 右边的 ⓘ → 配置代理 → 手动`。
+3. 填 `服务器 = 胶囊里那个 IP`，`端口 = 7890`，认证留空，保存。
+
+配套的配置项（`config.yaml` 顶层，`gen_config.py` 重新生成时也会带上）：
+
+```yaml
+allow-lan: true      # 允许局域网内其他设备连进来
+bind-address: "*"    # 监听所有网卡，而不只是 127.0.0.1
+```
+
+如果连不上，先看 Windows 防火墙是否拦了 7890：
+
+```powershell
+New-NetFirewallRule -DisplayName "mihomo-7890" -Direction Inbound -Protocol TCP -LocalPort 7890 -Action Allow
+```
+
+限制：电脑必须开着、内核必须跑着；只对同一 WiFi 生效，切到蜂窝网络就失效。想彻底脱离电脑，需要在手机上装 Shadowrocket / sing-box 这类能做 TUN 的客户端。
+
 一次真实抓取的完整输出（合并池，`[verify] usable 7`，最终锁定 `us 27@exclavevpn`，系统代理置为 `127.0.0.1:7890`）：
 
 ![一次完整抓取](docs/press.png)
@@ -167,6 +199,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 - 用 ChatGPT 当探针时，能通过的通常只有个位数——这是**探针严格**，不是工具弱。换成 `www.google.com/generate_204` 之类的宽松目标，可用节点会多一个量级
 - 部分节点只能跑明文 HTTP、不能隧道 TLS，表现为 `SSL: UNEXPECTED_EOF_WHILE_READING`，直接淘汰
 - 只用 HTTP 代理方式（`127.0.0.1:7890`）；不认系统代理的应用需要在自身设置里手填这个地址
+- 局域网共享依赖电脑持续开机；笔记本合盖休眠后手机侧代理会断
 
 ## 致谢
 
