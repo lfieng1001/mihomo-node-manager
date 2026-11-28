@@ -850,11 +850,26 @@ namespace PMG
             psi.Arguments = args;
             psi.WorkingDirectory = root;
             psi.UseShellExecute = false;
+            // CREATE_NO_WINDOW：子进程有一个「没有窗口的控制台」，孙进程（python/curl）继承它，
+            // 不会各自新开窗口；同时 Write-Host 的输出仍走 stdout 管道，日志能实时进界面。
             psi.CreateNoWindow = true;
+            psi.WindowStyle = ProcessWindowStyle.Hidden;
             psi.RedirectStandardOutput = true;
             psi.RedirectStandardError = true;
             psi.StandardOutputEncoding = new UTF8Encoding(false);
             psi.StandardErrorEncoding = new UTF8Encoding(false);
+            // 系统环境里可能同时存在 NO_PROXY / no_proxy（大小写不同的同名字段），
+            // StringDictionary 是大小写不敏感的，直接 Start() 会抛
+            // “已添加项。字典中的关键字: 'NO_PROXY' 所添加的关键字: 'no_proxy'”。
+            // 这里先清空，再按大小写不敏感去重地灌回去。
+            psi.EnvironmentVariables.Clear();
+            foreach (System.Collections.DictionaryEntry de in Environment.GetEnvironmentVariables())
+            {
+                string ek = Convert.ToString(de.Key);
+                string ev = Convert.ToString(de.Value);
+                if (ek.Length == 0 || psi.EnvironmentVariables.ContainsKey(ek)) continue;
+                psi.EnvironmentVariables[ek] = ev;
+            }
             psi.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
 
             Process p = new Process();
@@ -872,7 +887,8 @@ namespace PMG
             {
                 int code = 0;
                 try { code = p.ExitCode; } catch { }
-                try { p.WaitForExit(); } catch { }
+                // 带超时：万一某个孙进程还牵着我方的输出管道，别把界面卡死在这里。
+                try { p.WaitForExit(3000); } catch { }
                 DoneOnUi(code, false);
             };
             cur = p;

@@ -10,9 +10,20 @@ $proc = Get-Process mihomo* -ErrorAction SilentlyContinue
 if(-not $proc){
     if(-not (Test-Path $exe)){ Write-Host "  missing exe: $exe"; exit 1 }
     if(-not (Test-Path $cfg)){ Write-Host "  missing config, run rescan.ps1 first"; exit 1 }
-    Start-Process -FilePath $exe -ArgumentList @('-d',$root,'-f',$cfg) -WorkingDirectory $root -WindowStyle Hidden `
-        -RedirectStandardOutput (Join-Path $root 'logs\mihomo.log') `
-        -RedirectStandardError  (Join-Path $root 'logs\mihomo.err.log') | Out-Null
+    $logDir = Join-Path $root 'logs'
+    New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+    # cmd /c 重定向 + CREATE_NO_WINDOW：日志照写文件，但不弹控制台窗口
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $env:ComSpec
+    $psi.Arguments = '/c ""{0}" -d "{1}" -f "{2}" > "{3}" 2> "{4}""' -f $exe, $root, $cfg, (Join-Path $logDir 'mihomo.log'), (Join-Path $logDir 'mihomo.err.log')
+    $psi.WorkingDirectory = $root
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError  = $true
+    $proc = [System.Diagnostics.Process]::Start($psi)
+    try { $proc.StandardOutput.Close() } catch {}
+    try { $proc.StandardError.Close() } catch {}
     Write-Host '  started'
 } else { Write-Host '  already running' }
 
