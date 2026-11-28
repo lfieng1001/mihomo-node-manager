@@ -224,8 +224,8 @@ def build_yaml(proxies):
     all_names = names if names else ['DIRECT']
     lines = []
     lines.append('mixed-port: 7890')
-    lines.append('allow-lan: false')
-    lines.append('bind-address: 127.0.0.1')
+    lines.append('allow-lan: true')
+    lines.append('bind-address: "*"')
     lines.append('mode: rule')
     lines.append('log-level: warning')
     lines.append('external-controller: 127.0.0.1:9090')
