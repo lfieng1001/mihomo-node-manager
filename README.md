@@ -1,16 +1,50 @@
 # 代理节点管理器 · mihomo-node-manager
 
-> Windows 上的按钮式代理节点管理器。点一下，它自己去找能用的节点。
-
-公开免费节点最大的问题是：**TCP 端口开着，协议已经死了**。批量测速工具经常报「全绿」，浏览器却打不开网页。
-这个工具的做法是三级筛选 + 真实业务验证，只把**真的能打开 ChatGPT** 的节点交给你。
+> Windows 上的按钮式代理节点管理器。点一下，它自己去找节点、测速、验证、开启系统代理。
+> **整机上网**：国内站点直连，其余全部走代理——不只是某个 AI 网站。
 
 ![主界面](docs/result.png)
+
+公开免费节点最大的问题是：**TCP 端口开着，协议已经死了**。批量测速工具经常报「全绿」，浏览器却打不开网页。
+这个工具的做法是三级筛选 + 真实业务验证：先砍掉死端口，再测真实延迟，最后一对一发真实 HTTPS 请求确认能出网。
+验证通过的节点会被锁进代理分组并接到 Windows 系统代理上，**从浏览器到命令行、从 Steam 到 Docker，凡是认系统代理的程序全部生效**。
+
+## 泛用性：它管的是整台机器的外网
+
+默认就是**通用代理模式**，不是给某一家网站定制的白名单：
+
+```yaml
+- GEOSITE,cn,DIRECT     # 国内站点直连（不打代理，保持本地速度）
+- GEOIP,CN,DIRECT       # 国内 IP 直连
+- MATCH,PROXY           # 其余全部走代理
+```
+
+所以下列场景都是开箱即用，不需要为每个站点单独配置：
+
+| 场景 | 走法 |
+|---|---|
+| Google / YouTube / X / Reddit / Wikipedia | 代理 |
+| GitHub / GitLab / Stack Overflow / npm / PyPI / Docker Hub | 代理 |
+| ChatGPT / Claude / Gemini 等 AI 服务 | 代理（并单独收进 `OPENAI` 分组，见下） |
+| Telegram 网页版、各类海外 SaaS 后台 | 代理 |
+| 哔哩哔哩 / 淘宝 / 百度 / 微信 / 国内 CDN | 直连 |
+| `git clone` / `curl` / `pip install` / `npm i`（设了 `HTTP_PROXY` 时） | 按上面的规则自动分流 |
+
+**为什么还单独留一个 `OPENAI` 分组？** 因为 Cloudflare 对 AI 站点的风控最狠：同一个节点能打开 Google，却可能被 ChatGPT 直接拒绝。
+所以把 AI 相关域名单独放到一个分组里，可以给它换更干净的出口，而不影响其他站点。这是"多一层保险"，不是"只服务它"。
+
+**AI 站点在这里是探针，不是用途。** 免费节点的验证默认打 `chatgpt.com/cdn-cgi/trace`——因为它最严苛，能过它的节点，
+Google / GitHub / YouTube 基本都能过。如果你只想要能上 Google/GitHub 的宽松节点池，把探针换掉即可：
+
+```powershell
+$env:VERIFY_URL = 'https://www.google.com/generate_204'
+powershell -ExecutionPolicy Bypass -File .\rescan.ps1 -Region americas
+```
 
 ## 为什么还要再造一个轮子
 
 现成工具大多止步于「延迟数字好看」。可是延迟 200ms 的节点可能是死的，延迟 1800ms 的节点反而能用。
-本项目的判定标准只有一条：`GET https://chatgpt.com/cdn-cgi/trace` 返回 200，且 `loc` 不是 `CN`。
+本项目的判定标准是一条真实请求：默认 `GET https://chatgpt.com/cdn-cgi/trace` 返回 200、且 `loc` 不是 `CN`（可换成任意目标，见上）。
 
 ## 它做了什么
 
@@ -20,7 +54,7 @@
 2. **生成配置** —— 解析 `ss` / `vmess` / `vless` / `trojan` / `hysteria2`，去重、地区排序、字段合法性校验。坏节点在生成阶段就剔掉，避免一条烂配置让内核整体启动失败
 3. **TCP 预筛** —— 几千个节点砍到几百个；`hysteria2` / `tuic` 这类 UDP 节点跳过预筛，避免误杀
 4. **延迟测速** —— 并发打 `generate_204`，拿真实 RTT
-5. **真实可达验证** —— 逐节点建立连接请求 ChatGPT，读 Cloudflare 落点
+5. **真实可达验证** —— 逐节点一对一发起真实 HTTPS 请求，确认能出网
 6. **锁定 + 启用** —— 把最快可用节点写进 `OPENAI` / `PROXY` / `AUTO` 分组，开启 Windows 系统代理
 
 ## 界面
@@ -68,15 +102,15 @@ ProxyManagerSetup.exe /S /NOSHORTCUT             :: 静默装、不建快捷方�
 
 ## 分流规则
 
-默认是**通用模式**，不是只给 ChatGPT 用：
+规则很短，因为不需要背白名单——**只有国内是例外，其余默认走代理**（见上文「泛用性」）。
+DNS 用 fake-ip + 国内 DoH，国外域名走 fallback，规避 DNS 污染和境内解析绕行。
+
+想让某个站点强制走代理或强制直连，往 `config.yaml` 的 `rules` 顶部加一行即可，例如：
 
 ```yaml
-- GEOSITE,cn,DIRECT     # 国内站点直连
-- GEOIP,CN,DIRECT       # 国内 IP 直连
-- MATCH,PROXY           # 其余全部走代理
+- DOMAIN-SUFFIX,example.com,PROXY    # 这个站一定走代理
+- DOMAIN-SUFFIX,corp.internal,DIRECT # 内网域名一定直连
 ```
-
-DNS 用 fake-ip + 国内 DoH，国外域名走 fallback，规避 DNS 污染和境内解析绕行。
 
 ## 目录结构
 
@@ -93,7 +127,7 @@ DNS 用 fake-ip + 国内 DoH，国外域名走 fallback，规避 DNS 污染和�
 │   ├── gen_config.py           # 合并去重、地区排序、TCP 预筛、生成 config.yaml
 │   ├── v2parse.py              # 分享链接解析器
 │   ├── probe.py                # 延迟测速
-│   ├── verify.py               # ChatGPT 真实可达验证
+│   ├── verify.py               # 真实可达验证（VERIFY_URL 可换目标）
 │   ├── pick.py                 # 锁定节点到分组
 │   ├── reload.py               # 9090 API 热重载配置
 │   ├── rebuild.py              # 剔除坏节点后重建配置
@@ -131,8 +165,9 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 ## 已知限制
 
 - 免费订阅源经常整站 404，脚本会跳过失败源继续跑
-- 公开节点里能真正通过 ChatGPT 验证的通常只有个位数，属于正常现象
+- 用 ChatGPT 当探针时，能通过的通常只有个位数——这是**探针严格**，不是工具弱。换成 `www.google.com/generate_204` 之类的宽松目标，可用节点会多一个量级
 - 部分节点只能跑明文 HTTP、不能隧道 TLS，表现为 `SSL: UNEXPECTED_EOF_WHILE_READING`，直接淘汰
+- 只用 HTTP 代理方式（`127.0.0.1:7890`）；不认系统代理的应用需要在自身设置里手填这个地址
 
 ## 致谢
 

@@ -4,7 +4,7 @@ import json, os, sys, urllib.request, urllib.parse, urllib.error, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 API = 'http://127.0.0.1:9090'
-TRACE = 'https://chatgpt.com/cdn-cgi/trace'
+TRACE = os.environ.get('VERIFY_URL', 'https://chatgpt.com/cdn-cgi/trace')
 LIMIT = int(sys.argv[1]) if len(sys.argv) > 1 else 30
 
 def api_get(path, timeout=20):
@@ -50,6 +50,8 @@ def main():
             for line in body.splitlines():
                 if line.startswith('loc='):
                     loc = line.split('=',1)[1].strip()
+            if not loc and status == 200 and os.environ.get('VERIFY_URL'):
+                loc = 'OK'
             if status == 200 and loc and loc.upper() != 'CN':
                 ok.append({'name': name, 'delay': a.get('delay'), 'loc': loc})
                 print(f'[ok] {i}/{len(cand)} {loc} {a.get("delay")}ms {name}', flush=True)
