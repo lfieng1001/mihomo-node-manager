@@ -201,6 +201,21 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 - 只用 HTTP 代理方式（`127.0.0.1:7890`）；不认系统代理的应用需要在自身设置里手填这个地址
 - 局域网共享依赖电脑持续开机；笔记本合盖休眠后手机侧代理会断
 
+## 常见问题
+
+**点「抓取节点」立刻失败，日志里全是 `[sub] fail xxx curl=7 size=0`？**
+说明当前既没有可用的出站通道，订阅源又都在墙外。抓订阅这一步本身就需要外网，所以脚本现在会先探测 `127.0.0.1:7890`：
+在监听就走它，不在监听就显式 `--noproxy "*"` 直连（不再沿用环境里可能残留的 `HTTP_PROXY`，那是「内核停了但 `https_proxy` 还指着 7890」的经典死锁）。
+如果两边都不通，先点「用当前配置启用」把内核起起来当跳板，再抓。
+
+**服务端报 `0 usable`？**
+这一批免费节点真的全废了，换一次（或换『美洲 + 欧洲』）再跑。想放宽标准就用宽松探针：
+
+```powershell
+$env:VERIFY_URL = 'https://www.google.com/generate_204'
+powershell -ExecutionPolicy Bypass -File .\rescan.ps1 -Region europe -VerifyTop 80
+```
+
 ## 致谢
 
 - 内核：[MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo)
