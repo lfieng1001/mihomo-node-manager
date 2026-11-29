@@ -22,6 +22,22 @@ Write-Host "=== region: $Region ==="
 Write-Host '[1/6] fetch subs'
 $subsDir = Join-Path $root 'subs'
 if($ForceFetch -and (Test-Path $subsDir)){ Get-ChildItem $subsDir -Filter *.txt -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue }
+
+# 订阅源在墙外，抓订阅这一步本身就需要一个能出网的通道。
+# 若内核没在跑但已有可用配置，先把它起起来当跳板（不碰系统代理）。
+$cfgPath0 = Join-Path $root 'config.yaml'
+$listening = (Get-NetTCPConnection -State Listen -LocalPort 7890 -ErrorAction SilentlyContinue | Measure-Object).Count -gt 0
+if(-not $listening -and (Test-Path $cfgPath0)){
+  $cacheOk = (Get-ChildItem $subsDir -Filter *.txt -ErrorAction SilentlyContinue | Measure-Object).Count -gt 0 -and -not $ForceFetch
+  if(-not $cacheOk){
+    Write-Host '[1/6] 内核未运行，先用现有配置启动内核作为抓取跳板'
+    try {
+      & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'scripts\start.ps1') -NoSysProxy | Out-Null
+      Start-Sleep -Seconds 1
+    } catch { Write-Host '[1/6] 起内核失败，改为直连尝试' }
+  }
+}
+
 $fargs = @()
 if($Region -in @('europe','all')){ $fargs += '-Europe' }
 if($Region -in @('americas','all')){ $fargs += '-Americas' }

@@ -7,6 +7,17 @@ $subs = Join-Path $root 'subs'
 New-Item -ItemType Directory -Force -Path $subs | Out-Null
 $M = 'https://gh-proxy.com/'
 
+# 下载订阅本身需要能出网。内核在跑就拿它当跳板，否则强制直连——
+# 不能依赖继承来的 HTTP_PROXY，内核一停它指向死端口，所有源都会 curl=7。
+$usingProxy = $false
+try {
+  $tcp = New-Object System.Net.Sockets.TcpClient
+  $usingProxy = $tcp.ConnectAsync('127.0.0.1', 7890).Wait(400)
+  $tcp.Close()
+} catch { $usingProxy = $false }
+if($usingProxy){ Write-Host "[sub] net  经本地代理 127.0.0.1:7890 下载" }
+else { Write-Host "[sub] net  直连下载（本地内核未运行）" }
+
 $baseSources = @(
   @{name='Pawdroid';      url=($M+'https://raw.githubusercontent.com/Pawdroid/Free-servers/main/sub')},
   @{name='freefq';        url=($M+'https://raw.githubusercontent.com/freefq/free/master/v2')},
@@ -56,7 +67,12 @@ foreach($s in $sources){
   $done = $false
   for($try=1; $try -le 2 -and -not $done; $try++){
     if(Test-Path $out){ Remove-Item $out -Force -ErrorAction SilentlyContinue }
-    & curl.exe -s -L --max-time 150 --retry 1 -A 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' -o $out $s.url 2>$null | Out-Null
+    $curlArgs = @('-s','-L','--max-time','150','--retry','1',
+      '-A','Mozilla/5.0 (Windows NT 10.0; Win64; x64)','-o',$out)
+    if($usingProxy){ $curlArgs += @('-x','http://127.0.0.1:7890') }
+    else { $curlArgs += @('--noproxy','*') }
+    $curlArgs += $s.url
+    & curl.exe @curlArgs 2>$null | Out-Null
     $code = $LASTEXITCODE
     $len = 0
     if(Test-Path $out){ $len = (Get-Item $out).Length }
@@ -69,4 +85,12 @@ foreach($s in $sources){
   }
 }
 Write-Host "[sub] done ok=$ok total=$($sources.Count)"
-if($ok -lt 1){ exit 1 }
+if($ok -lt 1){
+  if(-not $usingProxy){
+    Write-Host "[sub] 提示：本地内核没运行，所有订阅源都要经代理才能访问。" -ForegroundColor Yellow
+    Write-Host "[sub] 提示：先点『用当前配置启用』把内核起起来（哪怕节点旧也能当跳板），再抓。" -ForegroundColor Yellow
+  } else {
+    Write-Host "[sub] 提示：当前节点可能已失效，换一个节点或改用『美洲 + 欧洲』再试。" -ForegroundColor Yellow
+  }
+  exit 1
+}
