@@ -15,8 +15,8 @@ try {
   $usingProxy = $tcp.ConnectAsync('127.0.0.1', 7890).Wait(400)
   $tcp.Close()
 } catch { $usingProxy = $false }
-if($usingProxy){ Write-Host "[sub] net  经本地代理 127.0.0.1:7890 下载" }
-else { Write-Host "[sub] net  直连下载（本地内核未运行）" }
+if($usingProxy){ Write-Host "[sub] net  本地内核运行中（代理仅作兜底）" }
+else { Write-Host "[sub] net  本地内核未运行（仅直连）" }
 
 $baseSources = @(
   @{name='Pawdroid';      url=($M+'https://raw.githubusercontent.com/Pawdroid/Free-servers/main/sub')},
@@ -51,46 +51,66 @@ $uniq = @()
 foreach($s in $sources){ if(-not $seenNames.ContainsKey($s.name)){ $seenNames[$s.name]=$true; $uniq+=$s } }
 $sources = $uniq
 
-$ok = 0
-foreach($s in $sources){
-  $out = Join-Path $subs ($s.name + '.txt')
-  # 45 分钟内已抓过的文件直接复用，避免重复点击菜单时又等一轮下载
-  if(-not $Force -and (Test-Path $out)){
-    $it = Get-Item $out
-    if($it.Length -gt 64 -and ((Get-Date) - $it.LastWriteTime).TotalMinutes -lt 45){
-      Write-Host "[sub] reuse $($s.name) $($it.Length)"
-      $ok++
-      continue
+function Invoke-Fetch([string]$mode){
+  $count = 0
+  $fail = 0
+  foreach($s in $script:srcList){
+    $out = Join-Path $subs ($s.name + '.txt')
+    if(-not $Force -and (Test-Path $out)){
+      $it = Get-Item $out
+      if($it.Length -gt 64 -and ((Get-Date) - $it.LastWriteTime).TotalMinutes -lt 45){
+        Write-Host "[sub] reuse $($s.name) $($it.Length)"
+        $count++
+        continue
+      }
+    }
+    Write-Host "[sub] get   $($s.name) ..."
+    $done = $false
+    for($try=1; $try -le 2 -and -not $done; $try++){
+      if(Test-Path $out){ Remove-Item $out -Force -ErrorAction SilentlyContinue }
+      $curlArgs = @('-s','-L','--max-time','150','--retry','1',
+        '-A','Mozilla/5.0 (Windows NT 10.0; Win64; x64)','-o',$out)
+      if($mode -eq 'proxy'){ $curlArgs += @('-x','http://127.0.0.1:7890') }
+      else { $curlArgs += @('--noproxy','*') }
+      $curlArgs += $s.url
+      & curl.exe @curlArgs 2>$null | Out-Null
+      $code = $LASTEXITCODE
+      $len = 0
+      if(Test-Path $out){ $len = (Get-Item $out).Length }
+      if($code -eq 0 -and $len -gt 64){
+        Write-Host "[sub] ok $($s.name) $len"; $count++; $done = $true; $fail = 0
+      }else{
+        $fail++
+        if($try -ge 2){ Write-Host "[sub] fail $($s.name) curl=$code size=$len" }
+        else { Start-Sleep -Milliseconds 900 }
+      }
     }
   }
-  Write-Host "[sub] get   $($s.name) ..."
-  $done = $false
-  for($try=1; $try -le 2 -and -not $done; $try++){
-    if(Test-Path $out){ Remove-Item $out -Force -ErrorAction SilentlyContinue }
-    $curlArgs = @('-s','-L','--max-time','150','--retry','1',
-      '-A','Mozilla/5.0 (Windows NT 10.0; Win64; x64)','-o',$out)
-    if($usingProxy){ $curlArgs += @('-x','http://127.0.0.1:7890') }
-    else { $curlArgs += @('--noproxy','*') }
-    $curlArgs += $s.url
-    & curl.exe @curlArgs 2>$null | Out-Null
-    $code = $LASTEXITCODE
-    $len = 0
-    if(Test-Path $out){ $len = (Get-Item $out).Length }
-    if($code -eq 0 -and $len -gt 64){
-      Write-Host "[sub] ok $($s.name) $len"; $ok++; $done = $true
-    }else{
-      if($try -ge 2){ Write-Host "[sub] fail $($s.name) curl=$code size=$len" }
-      else { Start-Sleep -Milliseconds 900 }
-    }
-  }
+  return $count
 }
+
+$script:srcList = $sources
+
+# 先直连：镜像站在本机网络里常常是直接可达的，能省一次代理转发、也不受坏节点拖累。
+Write-Host "[sub] net  直连优先"
+$ok = Invoke-Fetch 'direct'
+
+# 直连全军覆没（或一个都没拿到）再退回本地代理
+if($ok -lt 1 -and $usingProxy){
+  Write-Host "[sub] net  直连不通，改走本地代理 127.0.0.1:7890 重试"
+  $ok = Invoke-Fetch 'proxy'
+}
+elseif($ok -lt 1 -and -not $usingProxy){
+  Write-Host "[sub] net  直连不通，且本地内核未运行，无代理可退"
+}
+
 Write-Host "[sub] done ok=$ok total=$($sources.Count)"
 if($ok -lt 1){
   if(-not $usingProxy){
-    Write-Host "[sub] 提示：本地内核没运行，所有订阅源都要经代理才能访问。" -ForegroundColor Yellow
-    Write-Host "[sub] 提示：先点『用当前配置启用』把内核起起来（哪怕节点旧也能当跳板），再抓。" -ForegroundColor Yellow
+    Write-Host "[sub] 提示：订阅镜像被墙且本地内核没运行。先点『用当前配置启用』起内核当跳板，再抓。" -ForegroundColor Yellow
   } else {
-    Write-Host "[sub] 提示：当前节点可能已失效，换一个节点或改用『美洲 + 欧洲』再试。" -ForegroundColor Yellow
+    Write-Host "[sub] 提示：直连与本地代理都不通，多半是当前节点已废。换节点或改用『美洲 + 欧洲』再试。" -ForegroundColor Yellow
   }
   exit 1
 }
+exit 0
