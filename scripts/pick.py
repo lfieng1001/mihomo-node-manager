@@ -22,6 +22,7 @@ def main():
     if not ok:
         print('[pick] no usable nodes', flush=True)
         sys.exit(2)
+    ok.sort(key=lambda x: x.get('score') or x.get('delay') or 10 ** 9)
     name = ok[0]['name']
     for g in ('OPENAI','PROXY','AUTO'):
         try:
