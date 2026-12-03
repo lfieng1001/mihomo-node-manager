@@ -35,3 +35,4 @@ desktop.ini
 # python 缓存
 __pycache__/
 *.pyc
+scripts/*.bak*
