@@ -162,7 +162,8 @@ DNS 用 fake-ip + 国内 DoH，国外域名走 fallback，规避 DNS 污染和�
 ├── ProxyManager-cli.exe        # 命令行版，支持 ProxyManager-cli.exe 1|2|7
 ├── rescan.ps1                  # 六步全流程编排
 ├── on.ps1 / off.ps1            # 开关代理
-├── proxy-on.bat / proxy-off.bat
+├── proxy-on.vbs / proxy-off.vbs   # 双击静默开关代理，不弹黑窗（推荐）
+├── proxy-on.bat / proxy-off.bat   # 同上，命令行用；内部转到 vbs 隐藏执行
 ├── scripts/
 │   ├── pyenv.ps1               # 统一解析 python 解释器
 │   ├── fetch_subs.ps1          # 抓订阅（含美洲 / 欧洲分组）

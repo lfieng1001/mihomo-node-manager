@@ -1,4 +1,4 @@
-﻿# 一键构建：GUI / CLI / 安装包
+# 一键构建：GUI / CLI / 安装包
 # 依赖：Windows 自带 .NET Framework 4.x csc.exe，无需安装 SDK
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
@@ -19,7 +19,7 @@ Write-Host '[3/4] 打包安装负载 payload.zip'
 $stage = Join-Path $root 'installer\stage'
 if(Test-Path $stage){ Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Path $stage, (Join-Path $stage 'scripts') -Force | Out-Null
-$rootFiles = 'ProxyManager.exe','ProxyManager-cli.exe','rescan.ps1','on.ps1','off.ps1','proxy-on.bat','proxy-off.bat'
+$rootFiles = 'ProxyManager.exe','ProxyManager-cli.exe','rescan.ps1','on.ps1','off.ps1','proxy-on.vbs','proxy-off.vbs','proxy-on.bat','proxy-off.bat'
 foreach($f in $rootFiles){ Copy-Item (Join-Path $root $f) (Join-Path $stage $f) -Force }
 $scriptFiles = 'pyenv.ps1','enable.ps1','fetch_subs.ps1','start.ps1','stop.ps1','sysproxy-on.ps1','sysproxy-off.ps1',
                'gen_config.py','v2parse.py','probe.py','verify.py','pick.py','reload.py','rebuild.py'

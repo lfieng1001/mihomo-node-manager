@@ -1,5 +1,3 @@
 @echo off
-chcp 65001 >nul
-cd /d "%~dp0"
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0on.ps1"
-if errorlevel 1 pause
+start "" /b wscript.exe //nologo "%~dp0proxy-on.vbs"
+exit /b 0
