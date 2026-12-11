@@ -15,6 +15,10 @@ BAD = ['中国','China','CN-','CN ','香港','HK','Hong Kong','俄罗斯','RU-',
 AMERICAS = ['美国','US','United States','Canada','加拿大','CA','Brazil','巴西','BR','Mexico','墨西哥','MX','Argentina','阿根廷','AR','Chile','智利','CL','Colombia','哥伦比亚','CO','Peru','秘鲁','PE','Uruguay','乌拉圭','UY','Ecuador','厄瓜多尔','EC','Venezuela','委内瑞拉','VE','Panama','巴拿马','PA','哥斯达黎加','Costa Rica','CR','美洲','America']
 EUROPE = ['德国','Germany','DE','英国','United Kingdom','UK','GB','France','法国','FR','荷兰','Netherlands','NL','意大利','IT','Italy','西班牙','ES','Spain','瑞士','CH','Switzerland','瑞典','SE','Sweden','挪威','NO','Norway','芬兰','FI','Finland','丹麦','DK','Denmark','波兰','PL','Poland','捷克','CZ','Czech','奥地利','AT','Austria','比利时','BE','Belgium','爱尔兰','IE','Ireland','葡萄牙','PT','Portugal','希腊','GR','Greece','罗马尼亚','RO','Romania','保加利亚','BG','Bulgaria','克罗地亚','HR','Croatia','斯洛文尼亚','SI','Slovenia','斯洛伐克','SK','Slovakia','匈牙利','HU','Hungary','立陶宛','LT','Lithuania','拉脱维亚','LV','Latvia','爱沙尼亚','EE','Estonia','乌克兰','UA','Ukraine','欧洲','Europe','土耳其','TR','Turkey','塞尔维亚','RS','Serbia','卢森堡','LU','Luxembourg','冰岛','IS','Iceland','摩尔多瓦','MD','Moldova']
 
+# 亚洲池：优先日本/新加坡/台湾/韩国（低延迟且 ChatGPT 不拦），
+# 香港不入池——它和大陆出口一样会被 OpenAI 直接拒绝（见 BAD）。
+ASIA = ['日本','JP','Japan','东京','大阪','Tokyo','Osaka','新加坡','SG','Singapore','狮城','台湾','TW','Taiwan','台北','新北','彰化','韩国','KR','Korea','首尔','Seoul','马来','马来西亚','MY','Malaysia','吉隆坡','泰国','TH','Thailand','曼谷','越南','VN','Vietnam','菲律宾','PH','Philippines','印尼','印度尼西亚','ID','Indonesia','雅加达','印度','IN','India','柬埔寨','KH','Cambodia','尼泊尔','NP','Nepal','孟加拉','BD','Bangladesh','斯里兰卡','LK','巴基斯坦','PK','老挝','LA','Laos','缅甸','MM','Myanmar','蒙古','MN','Mongolia','亚洲','Asia','Pacific','亚太','APAC','KZ','哈萨克斯坦','UAE','AE','阿联酋','迪拜','Dubai','以色列','IL','Israel','澳门','MO','Macau']
+
 
 def _hit(low, token):
     """短代码（<=3 个 ASCII 字母）按词边界匹配，避免 de/no/se/us/it 命中 node/server 等单词。"""
@@ -31,6 +35,8 @@ def region_of(name):
     for b in BAD:
         if _hit(low, b):
             return 'bad'
+    if any(_hit(low, t) for t in ASIA):
+        return 'asia'
     if any(_hit(low, t) for t in AMERICAS):
         return 'americas'
     if any(_hit(low, t) for t in EUROPE):
@@ -42,7 +48,7 @@ PREFER = None
 
 
 def rank(name):
-    if PREFER in ('americas', 'europe'):
+    if PREFER in ('americas', 'europe', 'asia'):
         r = region_of(name)
         if r == 'bad':
             return 3
@@ -267,7 +273,7 @@ def build_yaml(proxies):
 def main():
     global PREFER
     arg = (sys.argv[1] if len(sys.argv) > 1 else '').strip().lower()
-    if arg in ('americas', 'europe'):
+    if arg in ('americas', 'europe', 'asia'):
         PREFER = arg
     print(f'[gen] region preference: {PREFER or "none (auto)"}', flush=True)
 

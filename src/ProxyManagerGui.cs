@@ -31,6 +31,7 @@ namespace PMG
         public static readonly Color Amber = Color.FromArgb(251, 191, 36);
         public static readonly Color Red = Color.FromArgb(248, 113, 113);
         public static readonly Color Cyan = Color.FromArgb(103, 232, 249);
+        public static readonly Color Pink = Color.FromArgb(244, 114, 182);
 
         public static Color Blend(Color a, Color b, float t)
         {
@@ -307,7 +308,7 @@ namespace PMG
         Timer marchTimer, statusTimer, fadeTimer;
         int marchPhase;
         Chip chipKernel, chipSys, chipLan, chipNode;
-        GlassButton bAmer, bEuro, bBoth, bEnable, bOff, bTest, bStatus, bStop;
+        GlassButton bAsia, bAmer, bEuro, bAll, bEnable, bOff, bTest, bStatus, bStop;
         GlassButton[] all;
         Process cur;
         volatile bool running;
@@ -375,7 +376,7 @@ namespace PMG
             fadeTimer.Start();
             statusTimer.Start();
             AppendLog("欢迎使用代理节点管理器。右上角实时显示内核 / 系统代理 / 当前节点状态。", Theme.Muted);
-            AppendLog("按钮说明：抓取美洲或欧洲节点会自动完成 抓订阅 → 生成配置 → 校验 → 启动 → 测速 → ChatGPT 验证 → 锁定 → 开系统代理。", Theme.Muted);
+            AppendLog("按钮说明：抓取亚洲 / 美洲 / 欧洲节点会自动完成 抓订阅 → 生成配置 → 校验 → 启动 → 测速 → ChatGPT 验证 → 锁定 → 开系统代理。", Theme.Muted);
             AppendLog("", Theme.Muted);
             RefreshStatus(true);
         }
@@ -468,28 +469,29 @@ namespace PMG
 
         void BuildButtons()
         {
-            int w = 424, h = 82;
-            int x1 = 24, x2 = 472;
-            int y1 = 118, y2 = 212, y3 = 306, y4 = 400;
+            int w = 280, h = 82;
+            int x1 = 24, x2 = 320, x3 = 616;
+            int y1 = 118, y2 = 212, y3 = 306;
 
-            bAmer = MakeButton("抓取美洲节点", "美国 / 加拿大 / 南美 · 重新抓取并测速验证", Theme.Blue, true, x1, y1, w, h, delegate { StartRescan("americas", "抓取美洲节点"); });
-            bEuro = MakeButton("抓取欧洲节点", "英 / 法 / 德 / 荷 / 北欧 · 重新抓取并测速验证", Theme.Violet, true, x2, y1, w, h, delegate { StartRescan("europe", "抓取欧洲节点"); });
-            bBoth = MakeButton("美洲 + 欧洲", "合并两个地区的订阅源，节点池更大", Theme.Teal, false, x1, y2, w, h, delegate { StartRescan("all", "抓取美洲 + 欧洲节点"); });
-            bEnable = MakeButton("用当前配置启用", "不重新抓取，直接启动内核并开系统代理", Theme.Blue, false, x2, y2, w, h, delegate { EnableExisting(); });
-            bOff = MakeButton("关闭系统代理", "只关系统代理，内核继续后台运行", Theme.Amber, false, x1, y3, w, h, delegate { ProxyOff(); });
-            bTest = MakeButton("连通性检测", "ChatGPT / Google / GitHub / YouTube", Theme.Green, false, x2, y3, w, h, delegate { RunConnectivity(); });
-            bStatus = MakeButton("查看运行状态", "进程 / 端口 / 当前节点 / 系统代理", Theme.Cyan, false, x1, y4, w, h, delegate { ShowStatusDetail(); });
-            bStop = MakeButton("停止当前任务", "中断正在进行的抓取 / 测速流程", Theme.Red, false, x2, y4, w, h, delegate { StopTask(); });
+            bAsia = MakeButton("抓取亚洲节点", "日 / 韩 / 新 / 台 · 低延迟优先", Theme.Teal, true, x1, y1, w, h, delegate { StartRescan("asia", "抓取亚洲节点"); });
+            bAmer = MakeButton("抓取美洲节点", "美国 / 加拿大 / 南美 · 重新测速", Theme.Blue, true, x2, y1, w, h, delegate { StartRescan("americas", "抓取美洲节点"); });
+            bEuro = MakeButton("抓取欧洲节点", "英 / 法 / 德 / 荷 / 北欧 · 重新测速", Theme.Violet, true, x3, y1, w, h, delegate { StartRescan("europe", "抓取欧洲节点"); });
+            bAll = MakeButton("亚洲 + 美洲 + 欧洲", "三洲订阅源合并，节点池最大", Theme.Pink, false, x1, y2, w, h, delegate { StartRescan("all", "抓取亚洲 + 美洲 + 欧洲节点"); });
+            bEnable = MakeButton("用当前配置启用", "跳过抓取，直接起内核 + 开代理", Theme.Blue, false, x2, y2, w, h, delegate { EnableExisting(); });
+            bOff = MakeButton("关闭系统代理", "只关系统代理，内核继续后台运行", Theme.Amber, false, x3, y2, w, h, delegate { ProxyOff(); });
+            bTest = MakeButton("连通性检测", "ChatGPT · Google · GitHub", Theme.Green, false, x1, y3, w, h, delegate { RunConnectivity(); });
+            bStatus = MakeButton("查看运行状态", "进程 / 端口 / 当前节点 / 系统代理", Theme.Cyan, false, x2, y3, w, h, delegate { ShowStatusDetail(); });
+            bStop = MakeButton("停止当前任务", "中断正在进行的抓取 / 测速流程", Theme.Red, false, x3, y3, w, h, delegate { StopTask(); });
             bStop.Enabled = false;
             bStop.Busy = true;
 
-            all = new GlassButton[] { bAmer, bEuro, bBoth, bEnable, bOff, bTest, bStatus, bStop };
+            all = new GlassButton[] { bAsia, bAmer, bEuro, bAll, bEnable, bOff, bTest, bStatus, bStop };
         }
 
         void BuildLog()
         {
             logWrap = new Panel();
-            logWrap.SetBounds(24, 498, ClientSize.Width - 48, 232);
+            logWrap.SetBounds(24, 404, ClientSize.Width - 48, 326);
             logWrap.BackColor = Color.FromArgb(12, 14, 18);
             logWrap.Paint += delegate(object s, PaintEventArgs e)
             {

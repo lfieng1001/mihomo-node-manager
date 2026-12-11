@@ -1,4 +1,4 @@
-﻿param([switch]$Europe,[switch]$Americas,[switch]$Force)
+﻿param([switch]$Europe,[switch]$Americas,[switch]$Asia,[switch]$Force)
 $ErrorActionPreference = 'Continue'
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 $ProgressPreference = 'SilentlyContinue'
@@ -41,10 +41,20 @@ $euroSources = @(
   @{name='euro-eternity';  url=($M+'https://raw.githubusercontent.com/mahdibland/ShadowsocksAggregator/master/Eternity')}
 )
 
+# 亚洲没有像 mahdibland 那种干净的「按洲分文件」源，只能补几个大型混池，
+# 再靠 gen_config.py 的 ASIA 地区表把 日/新/台/韩 排到最前面。
+$asiaSources = @(
+  @{name='asia-mhdit';   url=($M+'https://raw.githubusercontent.com/MhdiTaheri/V2rayCollector/main/sub/mix')},
+  @{name='asia-azadnet'; url=($M+'https://raw.githubusercontent.com/AzadNetCH/Clash/main/AzadNet.txt')},
+  @{name='asia-matin';   url=($M+'https://raw.githubusercontent.com/MatinGhanbari/v2ray-configs/main/subscriptions/v2ray/super-sub.txt')},
+  @{name='asia-kwin';    url=($M+'https://raw.githubusercontent.com/Kwinshadow/TelegramV2rayCollector/main/sublinks/mix.txt')}
+)
+
 $sources = @()
 $sources += $baseSources
 if($Americas){ $sources += $amerSources }
 if($Europe){ $sources += $euroSources }
+if($Asia){ $sources += $asiaSources }
 
 $seenNames = @{}
 $uniq = @()
@@ -109,7 +119,7 @@ if($ok -lt 1){
   if(-not $usingProxy){
     Write-Host "[sub] 提示：订阅镜像被墙且本地内核没运行。先点『用当前配置启用』起内核当跳板，再抓。" -ForegroundColor Yellow
   } else {
-    Write-Host "[sub] 提示：直连与本地代理都不通，多半是当前节点已废。换节点或改用『美洲 + 欧洲』再试。" -ForegroundColor Yellow
+    Write-Host "[sub] 提示：直连与本地代理都不通，多半是当前节点已废。换节点或改用『亚洲 + 美洲 + 欧洲』再试。" -ForegroundColor Yellow
   }
   exit 1
 }

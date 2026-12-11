@@ -41,6 +41,12 @@ $env:VERIFY_URL = 'https://www.google.com/generate_204'
 powershell -ExecutionPolicy Bypass -File .\rescan.ps1 -Region americas
 ```
 
+命令行还支持按地区跑，`-Region` 取 `asia` / `americas` / `europe` / `all` / `auto`：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\rescan.ps1 -Region asia -VerifyTop 40
+```
+
 ## 为什么还要再造一个轮子
 
 现成工具大多止步于「延迟数字好看」。可是延迟 200ms 的节点可能是死的，延迟 1800ms 的节点反而能用。
@@ -59,17 +65,22 @@ powershell -ExecutionPolicy Bypass -File .\rescan.ps1 -Region americas
 
 ## 界面
 
-深色按钮式 GUI，8 个操作一目了然：
+深色按钮式 GUI，9 个操作一目了然：
 
 | 按钮 | 作用 |
 |---|---|
+| 抓取亚洲节点 | 日 / 韩 / 新 / 台优先，走亚洲池 + 混池筛地区 |
 | 抓取美洲节点 / 抓取欧洲节点 | 跑完整流程，地区配额优先 |
-| 美洲 + 欧洲 | 两边订阅源合并，节点池更大 |
+| 亚洲 + 美洲 + 欧洲 | 三洲订阅源合并，节点池最大 |
 | 用当前配置启用 | 不重新抓，直接用现有配置起内核 + 开代理 |
 | 关闭系统代理 | 只关代理，内核继续在后台跑 |
 | 连通性检测 | 实测 ChatGPT / Google / GitHub / YouTube |
 | 查看运行状态 | 进程、端口、工作模式、当前节点 |
 | 停止当前任务 | 中断进行中的抓取 / 测速（不会误杀内核） |
+
+地区优先级由 `scripts/gen_config.py` 的 `ASIA` / `AMERICAS` / `EUROPE` 三张表决定：
+选中的地区排最前（配额 70%），其余地区顺延，`BAD` 表里的（中国 / 香港 / 俄罗斯 / 伊朗）直接丢弃——
+**香港不入池**不是嫌它慢，而是它的出口和大陆一样会被 OpenAI 直接拒绝。
 
 按钮都有悬停渐变、按下压暗和点击水波纹；日志按级别着色，底部跑马灯表示任务仍在跑，配「已 N 秒」计时，能区分「卡死了」和「在下载」。
 

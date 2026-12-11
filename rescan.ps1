@@ -1,8 +1,9 @@
 ﻿param(
   [int]$VerifyTop = 30,
-  [ValidateSet('auto','americas','europe','all')][string]$Region = 'auto',
+  [ValidateSet('auto','americas','europe','asia','all')][string]$Region = 'auto',
   [switch]$Europe,
   [switch]$Americas,
+  [switch]$Asia,
   [switch]$ForceFetch
 )
 $ErrorActionPreference = 'Stop'
@@ -12,6 +13,8 @@ $ProgressPreference = 'SilentlyContinue'
 if($Europe -and $Americas){ $Region = 'all' }
 elseif($Europe -and $Region -eq 'auto'){ $Region = 'europe' }
 elseif($Americas -and $Region -eq 'auto'){ $Region = 'americas' }
+elseif($Asia -and $Region -eq 'auto'){ $Region = 'asia' }
+elseif($Asia -and $Region -ne 'auto'){ $Region = 'all' }
 
 $root = $PSScriptRoot
 . (Join-Path $PSScriptRoot 'scripts\pyenv.ps1')
@@ -41,12 +44,13 @@ if(-not $listening -and (Test-Path $cfgPath0)){
 $fargs = @()
 if($Region -in @('europe','all')){ $fargs += '-Europe' }
 if($Region -in @('americas','all')){ $fargs += '-Americas' }
+if($Region -in @('asia','all')){ $fargs += '-Asia' }
 if($ForceFetch){ $fargs += '-Force' }
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'scripts\fetch_subs.ps1') @fargs
 if($LASTEXITCODE -ne 0){ throw 'fetch_subs failed' }
 
 Write-Host '[2/6] gen config'
-$genArg = if($Region -in @('americas','europe')){ $Region } else { 'auto' }
+$genArg = if($Region -in @('americas','europe','asia')){ $Region } else { 'auto' }
 & $py (Join-Path $root 'scripts\gen_config.py') $genArg
 if($LASTEXITCODE -ne 0){ throw 'gen_config failed' }
 
