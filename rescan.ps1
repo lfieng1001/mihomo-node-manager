@@ -4,6 +4,7 @@
   [switch]$Europe,
   [switch]$Americas,
   [switch]$Asia,
+  [switch]$StrictRegion,
   [switch]$ForceFetch
 )
 $ErrorActionPreference = 'Stop'
@@ -51,6 +52,14 @@ if($LASTEXITCODE -ne 0){ throw 'fetch_subs failed' }
 
 Write-Host '[2/6] gen config'
 $genArg = if($Region -in @('americas','europe','asia')){ $Region } else { 'auto' }
+# 严格地区模式：只用所选地区的节点，抓不到就报 0 可用，不拿别的大洲凑数
+if($StrictRegion){
+  if($genArg -eq 'auto'){ throw '-StrictRegion 需要同时指定 -Region asia|americas|europe' }
+  $env:STRICT_REGION = '1'
+  Write-Host "[2/6] strict region: only $genArg nodes will be kept"
+} else {
+  Remove-Item Env:\STRICT_REGION -ErrorAction SilentlyContinue
+}
 & $py (Join-Path $root 'scripts\gen_config.py') $genArg
 if($LASTEXITCODE -ne 0){ throw 'gen_config failed' }
 

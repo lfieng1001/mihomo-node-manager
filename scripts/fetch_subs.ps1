@@ -47,7 +47,9 @@ $asiaSources = @(
   @{name='asia-mhdit';   url=($M+'https://raw.githubusercontent.com/MhdiTaheri/V2rayCollector/main/sub/mix')},
   @{name='asia-azadnet'; url=($M+'https://raw.githubusercontent.com/AzadNetCH/Clash/main/AzadNet.txt')},
   @{name='asia-matin';   url=($M+'https://raw.githubusercontent.com/MatinGhanbari/v2ray-configs/main/subscriptions/v2ray/super-sub.txt')},
-  @{name='asia-kwin';    url=($M+'https://raw.githubusercontent.com/Kwinshadow/TelegramV2rayCollector/main/sublinks/mix.txt')}
+  @{name='asia-kwin';    url=($M+'https://raw.githubusercontent.com/Kwinshadow/TelegramV2rayCollector/main/sublinks/mix.txt')},
+  @{name='asia-tgparse'; url=($M+'https://raw.githubusercontent.com/Surfboardv2ray/TGParse/main/splitted/mixed')},
+  @{name='asia-alii';    url=($M+'https://raw.githubusercontent.com/ALIILAPRO/v2rayNG-Config/main/sub.txt')}
 )
 
 $sources = @()

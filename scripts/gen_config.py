@@ -45,6 +45,7 @@ def region_of(name):
 
 
 PREFER = None
+STRICT = os.environ.get('STRICT_REGION', '').strip() in ('1', 'true', 'yes', 'on')
 
 
 def rank(name):
@@ -149,7 +150,12 @@ def prefilter(proxies):
         random.shuffle(rest)
         quota = int(MAX_CANDIDATES * 0.7)
         head = pref[:quota]
-        cand = head + rest[:max(0, MAX_CANDIDATES - len(head))]
+        if STRICT:
+            # 严格模式：只保留所选地区的节点，宁可能用数归零也不混入其他大洲
+            cand = head
+            print(f'[gen] strict region on: {len(cand)} candidates from {PREFER} only', flush=True)
+        else:
+            cand = head + rest[:max(0, MAX_CANDIDATES - len(head))]
     else:
         cand = proxies[:MAX_CANDIDATES]
     alive = []
