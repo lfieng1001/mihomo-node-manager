@@ -154,6 +154,11 @@ DNS 用 fake-ip + 国内 DoH，国外域名走 fallback，规避 DNS 污染和�
 - DOMAIN-SUFFIX,corp.internal,DIRECT # 内网域名一定直连
 ```
 
+**已内置直连白名单**（规则在 `rules` 最顶部，`gen_config.py` 重新生成配置时也会保留）：
+
+- **Steam**：`steam.exe` / `steamwebhelper.exe` / `steamservice.exe` / `gameoverlayui*.exe` 等进程，以及 `steampowered.com`、`steamcommunity.com`、`steamstatic.com`、`steamcontent.com`、`steamserver.net`、`steampw.com` 等域名全部 `DIRECT`，同时用国内 DNS 解析、写进 Windows 系统代理绕过列表。`scripts\patch_steam_direct.py` 负责打这个补丁（幂等，`--apply` 校验+热重载+刷新系统代理）。
+- **游戏/反作弊**：`aces.exe` / `launcher.exe`（战争雷霆）及 `gaijin.*`、`warthunder.com` 直连，避免代理劫持认证与 UDP。
+
 ## 目录结构
 
 ```
