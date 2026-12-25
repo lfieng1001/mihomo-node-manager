@@ -25,7 +25,7 @@ Write-Host "=== region: $Region ==="
 
 Write-Host '[1/6] fetch subs'
 $subsDir = Join-Path $root 'subs'
-if($ForceFetch -and (Test-Path $subsDir)){ Get-ChildItem $subsDir -Filter *.txt -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue }
+if($ForceFetch -and (Test-Path $subsDir)){ Get-ChildItem $subsDir -Filter *.txt -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'myvps.txt' } | Remove-Item -Force -ErrorAction SilentlyContinue }
 
 # 订阅源在墙外，抓订阅这一步本身就需要一个能出网的通道。
 # 若内核没在跑但已有可用配置，先把它起起来当跳板（不碰系统代理）。

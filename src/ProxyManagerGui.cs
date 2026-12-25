@@ -308,7 +308,7 @@ namespace PMG
         Timer marchTimer, statusTimer, fadeTimer;
         int marchPhase;
         Chip chipKernel, chipSys, chipLan, chipNode;
-        GlassButton bAsia, bAmer, bEuro, bAll, bEnable, bOff, bTest, bStatus, bStop;
+        GlassButton bFree, bAsia, bAmer, bEuro, bAll, bEnable, bOff, bTest, bStatus, bStop;
         GlassButton[] all;
         Process cur;
         volatile bool running;
@@ -376,7 +376,7 @@ namespace PMG
             fadeTimer.Start();
             statusTimer.Start();
             AppendLog("欢迎使用代理节点管理器。右上角实时显示内核 / 系统代理 / 当前节点状态。", Theme.Muted);
-            AppendLog("按钮说明：抓取亚洲 / 美洲 / 欧洲节点会自动完成 抓订阅 → 生成配置 → 校验 → 启动 → 测速 → ChatGPT 验证 → 锁定 → 开系统代理。", Theme.Muted);
+            AppendLog("按钮说明：重扫免费节点池会强制重抓全部免费订阅（忽略 45 分钟缓存）并全量重新测速验证；抓取亚洲 / 美洲 / 欧洲节点按地区重扫；都会自动完成 抓订阅 → 生成配置 → 校验 → 启动 → 测速 → ChatGPT 验证 → 锁定 → 开系统代理。", Theme.Muted);
             AppendLog("", Theme.Muted);
             RefreshStatus(true);
         }
@@ -469,29 +469,30 @@ namespace PMG
 
         void BuildButtons()
         {
-            int w = 280, h = 82;
+            int w = 280, h = 78;
             int x1 = 24, x2 = 320, x3 = 616;
-            int y1 = 118, y2 = 212, y3 = 306;
+            int y1 = 118, y2 = 204, y3 = 290, y4 = 376;
 
-            bAsia = MakeButton("抓取亚洲节点", "日 / 韩 / 新 / 台 · 低延迟优先", Theme.Teal, true, x1, y1, w, h, delegate { StartRescan("asia", "抓取亚洲节点"); });
-            bAmer = MakeButton("抓取美洲节点", "美国 / 加拿大 / 南美 · 重新测速", Theme.Blue, true, x2, y1, w, h, delegate { StartRescan("americas", "抓取美洲节点"); });
-            bEuro = MakeButton("抓取欧洲节点", "英 / 法 / 德 / 荷 / 北欧 · 重新测速", Theme.Violet, true, x3, y1, w, h, delegate { StartRescan("europe", "抓取欧洲节点"); });
-            bAll = MakeButton("亚洲 + 美洲 + 欧洲", "三洲订阅源合并，节点池最大", Theme.Pink, false, x1, y2, w, h, delegate { StartRescan("all", "抓取亚洲 + 美洲 + 欧洲节点"); });
-            bEnable = MakeButton("用当前配置启用", "跳过抓取，直接起内核 + 开代理", Theme.Blue, false, x2, y2, w, h, delegate { EnableExisting(); });
-            bOff = MakeButton("关闭系统代理", "只关系统代理，内核继续后台运行", Theme.Amber, false, x3, y2, w, h, delegate { ProxyOff(); });
-            bTest = MakeButton("连通性检测", "ChatGPT · Google · GitHub", Theme.Green, false, x1, y3, w, h, delegate { RunConnectivity(); });
-            bStatus = MakeButton("查看运行状态", "进程 / 端口 / 当前节点 / 系统代理", Theme.Cyan, false, x2, y3, w, h, delegate { ShowStatusDetail(); });
-            bStop = MakeButton("停止当前任务", "中断正在进行的抓取 / 测速流程", Theme.Red, false, x3, y3, w, h, delegate { StopTask(); });
+            bFree = MakeButton("重扫免费节点池", "强制重抓全部免费订阅 · 忽略缓存 · 全量重新测速", Theme.Green, true, x1, y1, w, h, delegate { RescanFreePool(); });
+            bAsia = MakeButton("抓取亚洲节点", "日 / 韩 / 新 / 台 · 低延迟优先", Theme.Teal, true, x2, y1, w, h, delegate { StartRescan("asia", "抓取亚洲节点"); });
+            bAmer = MakeButton("抓取美洲节点", "美国 / 加拿大 / 南美 · 重新测速", Theme.Blue, true, x3, y1, w, h, delegate { StartRescan("americas", "抓取美洲节点"); });
+            bEuro = MakeButton("抓取欧洲节点", "英 / 法 / 德 / 荷 / 北欧 · 重新测速", Theme.Violet, true, x1, y2, w, h, delegate { StartRescan("europe", "抓取欧洲节点"); });
+            bAll = MakeButton("亚洲 + 美洲 + 欧洲", "三洲订阅源合并，节点池最大", Theme.Pink, false, x2, y2, w, h, delegate { StartRescan("all", "抓取亚洲 + 美洲 + 欧洲节点"); });
+            bEnable = MakeButton("用当前配置启用", "跳过抓取，直接起内核 + 开代理", Theme.Blue, false, x3, y2, w, h, delegate { EnableExisting(); });
+            bOff = MakeButton("关闭系统代理", "只关系统代理，内核继续后台运行", Theme.Amber, false, x1, y3, w, h, delegate { ProxyOff(); });
+            bTest = MakeButton("连通性检测", "ChatGPT · Google · GitHub", Theme.Green, false, x2, y3, w, h, delegate { RunConnectivity(); });
+            bStatus = MakeButton("查看运行状态", "进程 / 端口 / 当前节点 / 系统代理", Theme.Cyan, false, x3, y3, w, h, delegate { ShowStatusDetail(); });
+            bStop = MakeButton("停止当前任务", "中断正在进行的抓取 / 测速流程", Theme.Red, false, x2, y4, w, h, delegate { StopTask(); });
             bStop.Enabled = false;
             bStop.Busy = true;
 
-            all = new GlassButton[] { bAsia, bAmer, bEuro, bAll, bEnable, bOff, bTest, bStatus, bStop };
+            all = new GlassButton[] { bFree, bAsia, bAmer, bEuro, bAll, bEnable, bOff, bTest, bStatus, bStop };
         }
 
         void BuildLog()
         {
             logWrap = new Panel();
-            logWrap.SetBounds(24, 404, ClientSize.Width - 48, 326);
+            logWrap.SetBounds(24, 464, ClientSize.Width - 48, 256);
             logWrap.BackColor = Color.FromArgb(12, 14, 18);
             logWrap.Paint += delegate(object s, PaintEventArgs e)
             {
@@ -783,6 +784,17 @@ namespace PMG
             AppendLog("流程：抓订阅 → 生成配置 → 校验 → 启动/热重载 → 延迟测速 → ChatGPT 验证 → 锁定节点 → 开系统代理", Theme.Muted);
             string args = "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(root, "rescan.ps1")
                 + "\" -Region " + region + " -VerifyTop 40";
+            StartTask("powershell.exe", args);
+        }
+
+        void RescanFreePool()
+        {
+            if (running) { AppendLog("[提示] 已有任务在运行，请先等待完成或点『停止当前任务』。", Theme.Amber); return; }
+            AppendLog("");
+            AppendLog("=== 重扫免费节点池 ===", Theme.Cyan);
+            AppendLog("流程：强制重抓全部免费订阅（忽略 45 分钟缓存）→ 生成配置 → 校验 → 启动/热重载 → 延迟测速 → ChatGPT 验证 → 锁定节点 → 开系统代理", Theme.Muted);
+            string args = "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(root, "rescan.ps1")
+                + "\" -Region all -ForceFetch -VerifyTop 40";
             StartTask("powershell.exe", args);
         }
 
