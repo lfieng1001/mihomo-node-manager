@@ -65,7 +65,7 @@ powershell -ExecutionPolicy Bypass -File .\rescan.ps1 -Region asia -VerifyTop 40
 
 ## 界面
 
-深色按钮式 GUI，10 个操作一目了然：
+深色按钮式 GUI，11 个操作一目了然：
 
 | 按钮 | 作用 |
 |---|---|
@@ -78,6 +78,7 @@ powershell -ExecutionPolicy Bypass -File .\rescan.ps1 -Region asia -VerifyTop 40
 | 连通性检测 | 实测 ChatGPT / Google / GitHub / YouTube |
 | 查看运行状态 | 进程、端口、工作模式、当前节点 |
 | 停止当前任务 | 中断进行中的抓取 / 测速（不会误杀内核） |
+| 关闭内核 | 停止 mihomo 进程，并一并关闭系统代理（恢复直连）；需要时再用「用当前配置启用」启动 |
 
 地区优先级由 `scripts/gen_config.py` 的 `ASIA` / `AMERICAS` / `EUROPE` 三张表决定：
 选中的地区排最前（配额 70%），其余地区顺延，`BAD` 表里的（中国 / 香港 / 俄罗斯 / 伊朗）直接丢弃——

@@ -7,6 +7,7 @@ using System.IO;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -308,7 +309,7 @@ namespace PMG
         Timer marchTimer, statusTimer, fadeTimer;
         int marchPhase;
         Chip chipKernel, chipSys, chipLan, chipNode;
-        GlassButton bFree, bAsia, bAmer, bEuro, bAll, bEnable, bOff, bTest, bStatus, bStop;
+        GlassButton bFree, bAsia, bAmer, bEuro, bAll, bEnable, bOff, bTest, bStatus, bStop, bKill;
         GlassButton[] all;
         Process cur;
         volatile bool running;
@@ -317,6 +318,7 @@ namespace PMG
 
         public MainForm()
         {
+            NormalizeProcessEnvironment();
             root = ResolveRoot();
             Text = "代理节点管理器 · mihomo";
             ClientSize = new Size(920, 790);
@@ -357,6 +359,60 @@ namespace PMG
             };
 
             Opacity = 0.0;
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern IntPtr GetEnvironmentStringsW();
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern bool FreeEnvironmentStringsW(IntPtr lpszEnvironmentBlock);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern bool SetEnvironmentVariableW(string lpName, string lpValue);
+
+        /// <summary>
+        /// Windows 的进程环境块可以同时存在 NO_PROXY 和 no_proxy 这种只差大小写的重名变量，
+        /// 但 .NET Framework 的 ProcessStartInfo.EnvironmentVariables 枚举时会抛「已添加项」异常，
+        /// 导致所有启动 PowerShell 任务的按钮失效。这里用原生 API 枚举环境块，把重名变量合并成一份。
+        /// </summary>
+        static void NormalizeProcessEnvironment()
+        {
+            IntPtr block = GetEnvironmentStringsW();
+            if (block == IntPtr.Zero) return;
+            System.Collections.Generic.List<string[]> first = new System.Collections.Generic.List<string[]>();
+            System.Collections.Generic.HashSet<string> seen = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            System.Collections.Generic.HashSet<string> duplicates = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                IntPtr p = block;
+                while (true)
+                {
+                    string entry = Marshal.PtrToStringUni(p);
+                    if (string.IsNullOrEmpty(entry)) break;
+                    p = IntPtr.Add(p, (entry.Length + 1) * 2);
+                    int eq = entry.IndexOf('=');
+                    if (eq <= 0) continue; // "=C:=..." 这类伪变量保持原样
+                    string key = entry.Substring(0, eq);
+                    string val = entry.Substring(eq + 1);
+                    if (seen.Add(key)) first.Add(new string[] { key, val });
+                    else duplicates.Add(key);
+                }
+            }
+            finally { FreeEnvironmentStringsW(block); }
+
+            foreach (string dupName in duplicates)
+            {
+                // Windows 环境变量名不分大小写：先整组删除，再写回枚举到的第一份。
+                SetEnvironmentVariableW(dupName, null);
+                for (int i = 0; i < first.Count; i++)
+                {
+                    if (string.Equals(first[i][0], dupName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        SetEnvironmentVariableW(first[i][0], first[i][1]);
+                        break;
+                    }
+                }
+            }
         }
 
         string ResolveRoot()
@@ -485,8 +541,9 @@ namespace PMG
             bStop = MakeButton("停止当前任务", "中断正在进行的抓取 / 测速流程", Theme.Red, false, x2, y4, w, h, delegate { StopTask(); });
             bStop.Enabled = false;
             bStop.Busy = true;
+            bKill = MakeButton("关闭内核", "停止 mihomo 进程并关闭系统代理", Theme.Red, false, x1, y4, w, h, delegate { StopKernel(); });
 
-            all = new GlassButton[] { bFree, bAsia, bAmer, bEuro, bAll, bEnable, bOff, bTest, bStatus, bStop };
+            all = new GlassButton[] { bFree, bAsia, bAmer, bEuro, bAll, bEnable, bOff, bTest, bStatus, bStop, bKill };
         }
 
         void BuildLog()
@@ -813,6 +870,16 @@ namespace PMG
             AppendLog("");
             AppendLog("=== 关闭系统代理 ===", Theme.Cyan);
             string args = "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(root, "scripts\\sysproxy-off.ps1") + "\"";
+            StartTask("powershell.exe", args);
+        }
+
+        void StopKernel()
+        {
+            if (running) { AppendLog("[提示] 已有任务在运行，请先等待完成或点『停止当前任务』。", Theme.Amber); return; }
+            AppendLog("");
+            AppendLog("=== 关闭内核 ===", Theme.Cyan);
+            AppendLog("将停止 mihomo 进程并关闭系统代理，网络恢复直连。", Theme.Muted);
+            string args = "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(root, "scripts\\stop.ps1") + "\"";
             StartTask("powershell.exe", args);
         }
 
